@@ -1,4 +1,3 @@
-use std::process::Command;
 use std::time::{Duration, Instant};
 use alfred::core::{AlfredConst, AlfredUtils};
 use alfred::script_filter::{Item, Mod, ScriptFilter, Variable};
@@ -107,32 +106,7 @@ pub async fn run_search(args: SearchArgs) -> Result<(), Box<dyn std::error::Erro
     }
 
     AlfredUtils::output(ScriptFilter::output());
-
-    if let Some(cached) = updater.read_cached_release().await.ok().and_then(|o| o) {
-        if !updater.cache_valid(&cached) {
-            AlfredUtils::log("cache invalid");
-            check_for_update_silently();
-        }
-    } else {
-        check_for_update_silently();
-    }
+    updater.check_for_update_silently_if_stale().await;
 
     Ok(())
-}
-
-fn check_for_update_silently() {
-    let exe = match std::env::current_exe() {
-        Ok(p) => p,
-        Err(_) => return,
-    };
-    let status = Command::new("/usr/bin/nohup")
-        .arg(&exe)
-        .args(["update", "--action", "check"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-    match status {
-        Ok(_) => AlfredUtils::log("Update check completed in the background"),
-        Err(e) => AlfredUtils::log(format!("Failed to start update process: {}", e)),
-    }
 }
